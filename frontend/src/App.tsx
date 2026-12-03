@@ -1,5 +1,4 @@
-
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import "./App.css";
 
 const API_URL =
@@ -18,7 +17,13 @@ type Customer = {
   service_locations: ServiceLocation[];
 };
 
+type SelectedCustomer = {
+  id: number;
+  name: string;
+};
+
 function App() {
+  // Customer state
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [search, setSearch] = useState("");
   const [name, setName] = useState("");
@@ -26,7 +31,17 @@ function App() {
   const [phone, setPhone] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [editingId, setEditingId] = useState<number | null>(null);
 
+  // Service location state
+  const [selectedCustomer, setSelectedCustomer] =
+    useState<SelectedCustomer | null>(null);
+  const [locationAddress, setLocationAddress] = useState("");
+  const [editingLocationId, setEditingLocationId] =
+    useState<number | null>(null);
+  const [locationSaving, setLocationSaving] = useState(false);
+
+  // Load customers from Django
   async function loadCustomers(query = "") {
     try {
       setError("");
@@ -50,66 +65,195 @@ function App() {
     loadCustomers(search);
   }, [search]);
 
-  async function addCustomer(e: React.FormEvent<HTMLFormElement>) {
+  // Customer editing
+  function startEditing(customer: Customer) {
+    setEditingId(customer.id);
+    setName(customer.name);
+    setEmail(customer.email || "");
+    setPhone(customer.phone || "");
+    setError("");
+  }
+
+  function cancelEditing() {
+    setEditingId(null);
+    setName("");
+    setEmail("");
+    setPhone("");
+  }
+
+  // Create or update customer
+  async function saveCustomer(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setLoading(true);
     setError("");
 
     try {
-      const response = await fetch(`${API_URL}/customers/`, {
-        method: "POST",
+      const isEditing = editingId !== null;
+
+      const url = isEditing
+        ? `${API_URL}/customers/${editingId}/`
+        : `${API_URL}/customers/`;
+
+      const response = await fetch(url, {
+        method: isEditing ? "PATCH" : "POST",
         headers: {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          name,
-          email: email || null,
-          phone,
+          name: name.trim(),
+          email: email.trim() || null,
+          phone: phone.trim(),
         }),
       });
 
       if (!response.ok) {
-        throw new Error("Failed to create customer");
+        throw new Error("Failed to save customer");
       }
 
-      setName("");
-      setEmail("");
-      setPhone("");
-
+      cancelEditing();
       await loadCustomers(search);
     } catch {
-      setError("Unable to create customer. Check the information.");
+      setError("Unable to save customer. Check the information.");
     } finally {
       setLoading(false);
     }
   }
 
-async function deleteCustomer(customer: Customer) {
-  const confirmed = window.confirm(
-    `Are you sure you want to delete ${customer.name}?`
-  );
-
-  if (!confirmed) return;
-
-  try {
-    setError("");
-
-    const response = await fetch(
-      `${API_URL}/customers/${customer.id}/`,
-      {
-        method: "DELETE",
-      }
+  // Delete customer
+  async function deleteCustomer(customer: Customer) {
+    const confirmed = window.confirm(
+      `Are you sure you want to delete ${customer.name}?`
     );
 
-    if (!response.ok) {
-      throw new Error("Failed to delete customer");
+    if (!confirmed) return;
+
+    try {
+      setError("");
+
+      const response = await fetch(
+        `${API_URL}/customers/${customer.id}/`,
+        { method: "DELETE" }
+      );
+
+      if (!response.ok) {
+        throw new Error("Failed to delete customer");
+      }
+
+      if (editingId === customer.id) {
+        cancelEditing();
+      }
+
+      if (selectedCustomer?.id === customer.id) {
+        closeLocationForm();
+      }
+
+      await loadCustomers(search);
+    } catch {
+      setError("Unable to delete customer.");
+    }
+  }
+
+  // Open the Add or Edit Location form
+  function openLocationForm(
+    customer: Customer,
+    location?: ServiceLocation
+  ) {
+    setSelectedCustomer({
+      id: customer.id,
+      name: customer.name,
+    });
+
+    setEditingLocationId(location?.id ?? null);
+    setLocationAddress(location?.address ?? "");
+    setError("");
+  }
+
+  // Close and reset the location form
+  function closeLocationForm() {
+    setSelectedCustomer(null);
+    setEditingLocationId(null);
+    setLocationAddress("");
+  }
+
+  // Create or update service location
+  async function saveLocation(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+
+    if (!selectedCustomer || !locationAddress.trim()) {
+      return;
     }
 
-    await loadCustomers(search);
-  } catch {
-    setError("Unable to delete customer.");
+    setLocationSaving(true);
+    setError("");
+
+    try {
+      const baseUrl =
+        `${API_URL}/customers/${selectedCustomer.id}/locations/`;
+
+      const isEditing = editingLocationId !== null;
+
+      const url = isEditing
+        ? `${baseUrl}${editingLocationId}/`
+        : baseUrl;
+
+      const response = await fetch(url, {
+        method: isEditing ? "PATCH" : "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          address: locationAddress.trim(),
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error("Failed to save service location");
+      }
+
+      closeLocationForm();
+      await loadCustomers(search);
+    } catch {
+      setError("Unable to save service location.");
+    } finally {
+      setLocationSaving(false);
+    }
   }
-}
+
+  // Delete an individual service location
+  async function deleteLocation(
+    customer: Customer,
+    location: ServiceLocation
+  ) {
+    const confirmed = window.confirm(
+      `Delete service location: ${location.address}?`
+    );
+
+    if (!confirmed) return;
+
+    try {
+      setError("");
+
+      const response = await fetch(
+        `${API_URL}/customers/${customer.id}/locations/${location.id}/`,
+        { method: "DELETE" }
+      );
+
+      if (!response.ok) {
+        throw new Error("Failed to delete service location");
+      }
+
+      if (
+        selectedCustomer?.id === customer.id &&
+        editingLocationId === location.id
+      ) {
+        closeLocationForm();
+      }
+
+      await loadCustomers(search);
+    } catch {
+      setError("Unable to delete service location.");
+    }
+  }
 
   return (
     <main className="container">
@@ -118,10 +262,13 @@ async function deleteCustomer(customer: Customer) {
         <p>Customer Management</p>
       </header>
 
+      {/* Customer form */}
       <section className="panel">
-        <h2>Add Customer</h2>
+        <h2>
+          {editingId !== null ? "Edit Customer" : "Add Customer"}
+        </h2>
 
-        <form onSubmit={addCustomer}>
+        <form onSubmit={saveCustomer}>
           <input
             placeholder="Customer name"
             value={name}
@@ -143,11 +290,63 @@ async function deleteCustomer(customer: Customer) {
           />
 
           <button type="submit" disabled={loading}>
-            {loading ? "Saving..." : "Add Customer"}
+            {loading
+              ? "Saving..."
+              : editingId !== null
+              ? "Save Changes"
+              : "Add Customer"}
           </button>
+
+          {editingId !== null && (
+            <button type="button" onClick={cancelEditing}>
+              Cancel
+            </button>
+          )}
         </form>
       </section>
 
+      {/* Service location form */}
+      {selectedCustomer && (
+        <section className="panel">
+          <h2>
+            {editingLocationId !== null
+              ? "Edit Service Location"
+              : "Add Service Location"}
+          </h2>
+
+          <p>Customer: {selectedCustomer.name}</p>
+
+          <form onSubmit={saveLocation}>
+            <input
+              placeholder="Service address"
+              value={locationAddress}
+              onChange={(e) =>
+                setLocationAddress(e.target.value)
+              }
+              required
+            />
+
+            <button type="submit" disabled={locationSaving}>
+              {locationSaving
+                ? "Saving..."
+                : editingLocationId !== null
+                ? "Save Address"
+                : "Add Location"}
+            </button>
+
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={closeLocationForm}
+              disabled={locationSaving}
+            >
+              Cancel
+            </button>
+          </form>
+        </section>
+      )}
+
+      {/* Customer table */}
       <section className="panel">
         <h2>Customers</h2>
 
@@ -157,7 +356,11 @@ async function deleteCustomer(customer: Customer) {
           onChange={(e) => setSearch(e.target.value)}
         />
 
-        {error && <p role="alert" className="error">{error}</p>}
+        {error && (
+          <p role="alert" className="error">
+            {error}
+          </p>
+        )}
 
         <div className="table-wrapper">
           <table>
@@ -177,22 +380,69 @@ async function deleteCustomer(customer: Customer) {
                   <td>{customer.name}</td>
                   <td>{customer.email || "—"}</td>
                   <td>{customer.phone || "—"}</td>
-                  <td>
-                    {customer.service_locations.length > 0
-                      ? customer.service_locations
-                          .map((location) => location.address)
-                          .join(", ")
-                      : "No locations"}
-                  </td>
-                  <td>
-                    <button
-                    type="button"
-                    onClick={() => deleteCustomer(customer)}
-                    >
-                      Delete
-                    </button>
-                    </td>
 
+                  <td>
+                    {customer.service_locations.map((location) => (
+                      <div
+                        key={location.id}
+                        className="location-entry"
+                      >
+                        <span>{location.address}</span>
+
+                        <div className="action-buttons">
+                          <button
+                            type="button"
+                            className="secondary-button"
+                            onClick={() =>
+                              openLocationForm(customer, location)
+                            }
+                          >
+                            Edit Address
+                          </button>
+
+                          <button
+                            type="button"
+                            className="delete-button"
+                            onClick={() =>
+                              deleteLocation(customer, location)
+                            }
+                          >
+                            Delete Address
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+
+                    {customer.service_locations.length === 0 && (
+                      <p>No locations</p>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => openLocationForm(customer)}
+                    >
+                      + Add Location
+                    </button>
+                  </td>
+
+                  <td>
+                    <div className="action-buttons">
+                      <button
+                        type="button"
+                        onClick={() => startEditing(customer)}
+                      >
+                        Edit
+                      </button>
+
+                      <button
+                        type="button"
+                        className="delete-button"
+                        onClick={() => deleteCustomer(customer)}
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  </td>
                 </tr>
               ))}
             </tbody>
