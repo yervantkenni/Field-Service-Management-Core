@@ -84,3 +84,57 @@ class Job(models.Model):
 
     def __str__(self):
         return f"Job #{self.id} - {self.job_type}"
+    
+
+class Technician(models.Model):
+    name = models.CharField(max_length=100)
+
+    phone = models.CharField(
+        max_length=20,
+        blank=True
+    )
+
+    active = models.BooleanField(default=True)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return self.name
+
+
+class JobSchedule(models.Model):
+    # Each job has one current appointment
+    job = models.OneToOneField(
+        Job,
+        on_delete=models.CASCADE,
+        related_name="schedule"
+    )
+
+    # Technician assigned to the job
+    technician = models.ForeignKey(
+        Technician,
+        on_delete=models.PROTECT,
+        related_name="schedules"
+    )
+
+    # Appointment start and end times
+    start_at = models.DateTimeField()
+    end_at = models.DateTimeField()
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(
+                    end_at__gt=models.F("start_at")
+                ),
+                name="schedule_end_after_start"
+            )
+        ]
+
+    def __str__(self):
+        return (
+            f"Job #{self.job_id} - "
+            f"{self.technician.name}"
+        )

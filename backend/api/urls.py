@@ -6,6 +6,7 @@ urlpatterns = [
     path("", views.root, name="root"),
     path("health", views.health, name="health"),
 
+    # Customer Management
     path(
         "customers/",
         views.CustomerListCreateView.as_view(),
@@ -33,11 +34,33 @@ urlpatterns = [
         views.JobListCreateView.as_view(),
         name="job-list",
     ),
-
     path(
         "jobs/<int:pk>/",
         views.JobDetailView.as_view(),
         name="job-detail",
     ),
 
+    # Technician Management
+    path(
+        "technicians/",
+        views.TechnicianListCreateView.as_view(),
+        name="technician-list",
+    ),
+    path(
+        "technicians/<int:pk>/",
+        views.TechnicianDetailView.as_view(),
+        name="technician-detail",
+    ),
+    
+    # Scheduling and Dispatch
+    path(
+        "schedules/",
+        views.JobScheduleListCreateView.as_view(),
+        name="schedule-list",
+    ),
+    path(
+        "schedules/<int:pk>/",
+         views.JobScheduleDetailView.as_view(),
+         name="schedule-detail",
+    ),
 ]
