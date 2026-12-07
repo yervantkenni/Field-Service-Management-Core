@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import "./App.css";
+import WorkOrders from "./WorkOrders";
 
 const API_URL =
   import.meta.env.VITE_API_URL || "http://localhost:8000";
@@ -453,6 +454,8 @@ function App() {
           <p>No customers found.</p>
         )}
       </section>
+      {/* Work Orders */}
+      <WorkOrders />
     </main>
   );
 }

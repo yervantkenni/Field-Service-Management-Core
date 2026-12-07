@@ -2,8 +2,8 @@ from django.db import DatabaseError, connection
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 from rest_framework import generics, filters
-from .models import Customer, ServiceLocation
-from .serializers import CustomerSerializer, ServiceLocationSerializer
+from .models import Customer, ServiceLocation, Job
+from .serializers import CustomerSerializer, ServiceLocationSerializer, JobSerializer
 
 @api_view(["GET"])
 def root(request):
@@ -61,3 +61,30 @@ class ServiceLocationDetailView(generics.RetrieveUpdateDestroyAPIView):
         return ServiceLocation.objects.filter(
             customer_id=self.kwargs["customer_id"]
         )
+
+# List existing jobs and create new work orders
+class JobListCreateView(generics.ListCreateAPIView):
+    queryset = Job.objects.select_related(
+        "customer",
+        "service_location"
+    ).order_by("-created_at")
+
+    serializer_class = JobSerializer
+
+    filter_backends = [filters.SearchFilter]
+
+    search_fields = [
+        "job_type",
+        "description",
+        "customer__name",
+    ]
+
+
+# Retrieve, update, or delete a specific job
+class JobDetailView(generics.RetrieveUpdateDestroyAPIView):
+    queryset = Job.objects.select_related(
+        "customer",
+        "service_location"
+    )
+
+    serializer_class = JobSerializer

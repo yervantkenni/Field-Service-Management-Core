@@ -144,3 +144,47 @@ th {
 .delete-button:hover {
   background-color: #b91c1c;
 }
+
+/* Work Order Form */
+.job-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin: 20px 0 32px;
+}
+
+.job-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-weight: 500;
+}
+
+.job-form input,
+.job-form select,
+.job-form textarea {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 12px;
+  background: #111827;
+  color: white;
+  border: 1px solid #4b5563;
+  border-radius: 6px;
+  font: inherit;
+}
+
+.job-form .full-width {
+  grid-column: 1 / -1;
+}
+
+.job-form button {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+
+@media (max-width: 700px) {
+  .job-form {
+    grid-template-columns: 1fr;
+  }
+}

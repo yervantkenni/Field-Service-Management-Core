@@ -26,4 +26,18 @@ urlpatterns = [
         views.ServiceLocationDetailView.as_view(),
         name="customer-location-detail",
     ),
+
+    # Job Management
+    path(
+        "jobs/",
+        views.JobListCreateView.as_view(),
+        name="job-list",
+    ),
+
+    path(
+        "jobs/<int:pk>/",
+        views.JobDetailView.as_view(),
+        name="job-detail",
+    ),
+
 ]
