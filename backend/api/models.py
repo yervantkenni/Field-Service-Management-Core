@@ -65,6 +65,12 @@ class Job(models.Model):
     job_type = models.CharField(max_length=100)
 
     description = models.TextField()
+    
+    # Notes entered by the assigned technician
+    technician_notes = models.TextField(
+        blank=True,
+        default=""
+    )
 
     priority = models.CharField(
         max_length=10,

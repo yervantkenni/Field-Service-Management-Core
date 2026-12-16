@@ -48,6 +48,7 @@ class JobSerializer(serializers.ModelSerializer):
             "service_address",
             "job_type",
             "description",
+            "technician_notes",
             "priority",
             "status",
             "created_at",

@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import "./App.css";
 import WorkOrders from "./WorkOrders";
 import DispatchBoard from "./DispatchBoard";
+import TechnicianView from "./TechnicianView";
 
 const API_URL =
   import.meta.env.VITE_API_URL || "http://localhost:8000";
@@ -458,6 +459,7 @@ function App() {
       {/* Work Orders */}
       <WorkOrders />
       <DispatchBoard />
+      <TechnicianView />
     </main>
   );
 }
