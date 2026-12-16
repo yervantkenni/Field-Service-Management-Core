@@ -3,6 +3,7 @@ import "./App.css";
 import WorkOrders from "./WorkOrders";
 import DispatchBoard from "./DispatchBoard";
 import TechnicianView from "./TechnicianView";
+import InvoiceManager from "./InvoiceManager";
 
 const API_URL =
   import.meta.env.VITE_API_URL || "http://localhost:8000";
@@ -460,6 +461,7 @@ function App() {
       <WorkOrders />
       <DispatchBoard />
       <TechnicianView />
+      <InvoiceManager />
     </main>
   );
 }

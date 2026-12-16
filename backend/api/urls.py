@@ -63,4 +63,36 @@ urlpatterns = [
          views.JobScheduleDetailView.as_view(),
          name="schedule-detail",
     ),
+    
+    # Price List
+    path(
+        "price-list/",
+        views.PriceListItemListCreateView.as_view(),
+        name="price-list",
+    ),
+    path(
+        "price-list/<int:pk>/",
+        views.PriceListItemDetailView.as_view(),
+        name="price-list-detail",
+    ),
+    
+    # Invoices
+    path(
+        "invoices/",
+        views.InvoiceListCreateView.as_view(),
+        name="invoice-list",
+    ),
+    path(
+        "invoices/<int:pk>/",
+        views.InvoiceDetailView.as_view(),
+        name="invoice-detail",
+    ),
+    
+    # Invoice Line Items
+    path(
+        "invoices/<int:invoice_id>/items/",
+        views.InvoiceLineItemListCreateView.as_view(),
+        name="invoice-items",
+    ),
+
 ]

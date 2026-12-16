@@ -1,5 +1,14 @@
 from rest_framework import serializers
-from .models import Customer, ServiceLocation, Job, Technician, JobSchedule
+from .models import (
+    Customer, 
+    ServiceLocation, 
+    Job, 
+    Technician, 
+    JobSchedule, 
+    PriceListItem, 
+    Invoice, 
+    InvoiceLineItem, 
+    )
 
 
 class ServiceLocationSerializer(serializers.ModelSerializer):
@@ -170,5 +179,129 @@ class JobScheduleSerializer(serializers.ModelSerializer):
                     "This technician is already scheduled "
                     "during that time."
                 )
+
+        return attrs
+
+
+# Milestone 5 - Invoicing
+
+
+class PriceListItemSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = PriceListItem
+        fields = [
+            "id",
+            "name",
+            "description",
+            "unit_price",
+            "active",
+        ]
+        read_only_fields = ["id"]
+
+
+class InvoiceLineItemSerializer(serializers.ModelSerializer):
+    price_list_item = serializers.PrimaryKeyRelatedField(
+        queryset=PriceListItem.objects.filter(active=True)
+    )
+
+    line_total = serializers.DecimalField(
+        max_digits=18,
+        decimal_places=2,
+        read_only=True,
+    )
+
+    class Meta:
+        model = InvoiceLineItem
+        fields = [
+            "id",
+            "invoice",
+            "price_list_item",
+            "description",
+            "quantity",
+            "unit_price",
+            "line_total",
+        ]
+        read_only_fields = [
+            "id",
+            "invoice",
+            "description",
+            "unit_price",
+            "line_total",
+        ]
+
+
+class InvoiceSerializer(serializers.ModelSerializer):
+    items = InvoiceLineItemSerializer(
+        many=True,
+        read_only=True,
+    )
+
+    subtotal = serializers.DecimalField(
+        max_digits=18,
+        decimal_places=2,
+        read_only=True,
+    )
+
+    tax_amount = serializers.DecimalField(
+        max_digits=18,
+        decimal_places=2,
+        read_only=True,
+    )
+
+    total_amount = serializers.DecimalField(
+        max_digits=18,
+        decimal_places=2,
+        read_only=True,
+    )
+
+    class Meta:
+        model = Invoice
+        fields = [
+            "id",
+            "job",
+            "status",
+            "tax_rate",
+            "items",
+            "subtotal",
+            "tax_amount",
+            "total_amount",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = [
+            "id",
+            "created_at",
+            "updated_at",
+        ]
+
+    def validate(self, attrs):
+        if self.instance is None:
+            job = attrs.get("job")
+
+            # Only completed jobs can be invoiced.
+            if job and job.status != Job.Status.COMPLETED:
+                raise serializers.ValidationError({
+                    "job": "Only completed jobs can be invoiced."
+                })
+
+            # New invoices must start unpaid.
+            if attrs.get("status", Invoice.Status.UNPAID) != Invoice.Status.UNPAID:
+                raise serializers.ValidationError({
+                    "status": "New invoices must start unpaid."
+                })
+
+        else:
+            # An invoice cannot be moved to a different job.
+            new_job = attrs.get("job")
+
+            if new_job and new_job.pk != self.instance.job_id:
+                raise serializers.ValidationError({
+                    "job": "Cannot change the invoice's job."
+                })
+
+            if self.instance.status == Invoice.Status.PAID:
+                raise serializers.ValidationError({
+                    "status": "Paid invoices cannot be modified."
+                })
 
         return attrs

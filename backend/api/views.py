@@ -1,12 +1,22 @@
 from django.db import DatabaseError, connection, transaction
 from django.db.models.deletion import ProtectedError
+from django.shortcuts import get_object_or_404
 
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 from rest_framework import generics, filters
 from rest_framework.exceptions import ValidationError
 
-from .models import Customer, ServiceLocation, Job, Technician, JobSchedule
+from .models import (
+    Customer,
+    ServiceLocation,
+    Job,
+    Technician,
+    JobSchedule,
+    PriceListItem,
+    Invoice,
+    InvoiceLineItem,
+)
 
 from .serializers import (
     CustomerSerializer,
@@ -14,7 +24,11 @@ from .serializers import (
     JobSerializer,
     TechnicianSerializer,
     JobScheduleSerializer,
+    PriceListItemSerializer,
+    InvoiceSerializer,
+    InvoiceLineItemSerializer,
 )
+
 
 
 @api_view(["GET"])
@@ -247,3 +261,134 @@ class JobScheduleDetailView(generics.RetrieveUpdateDestroyAPIView):
         if job.status == Job.Status.SCHEDULED:
             job.status = Job.Status.NEW
             job.save(update_fields=["status", "updated_at"])
+
+
+# Milestone 5 - Invoicing
+
+
+class PriceListItemListCreateView(generics.ListCreateAPIView):
+    queryset = PriceListItem.objects.order_by("name", "id")
+    serializer_class = PriceListItemSerializer
+
+
+class PriceListItemDetailView(generics.RetrieveUpdateDestroyAPIView):
+    queryset = PriceListItem.objects.all()
+    serializer_class = PriceListItemSerializer
+
+
+class InvoiceListCreateView(generics.ListCreateAPIView):
+    queryset = Invoice.objects.select_related(
+        "job"
+    ).prefetch_related("items").order_by("-created_at")
+
+    serializer_class = InvoiceSerializer
+
+    @transaction.atomic
+    def perform_create(self, serializer):
+        job_id = serializer.validated_data["job"].pk
+
+        job = get_object_or_404(
+            Job.objects.select_for_update(),
+            pk=job_id,
+        )
+
+        if job.status != Job.Status.COMPLETED:
+            raise ValidationError({
+                "job": "Only completed jobs can be invoiced."
+            })
+
+        if Invoice.objects.filter(job=job).exists():
+            raise ValidationError({
+                "job": "This job already has an invoice."
+            })
+
+        serializer.save(
+            job=job,
+            status=Invoice.Status.UNPAID,
+        )
+
+
+class InvoiceDetailView(generics.RetrieveUpdateAPIView):
+    queryset = Invoice.objects.select_related(
+        "job"
+    ).prefetch_related("items")
+
+    serializer_class = InvoiceSerializer
+
+    @transaction.atomic
+    def perform_update(self, serializer):
+        invoice = get_object_or_404(
+            Invoice.objects.select_for_update(),
+            pk=serializer.instance.pk,
+        )
+
+        if invoice.status == Invoice.Status.PAID:
+            raise ValidationError({
+                "status": "Paid invoices cannot be modified."
+            })
+
+        new_job = serializer.validated_data.get("job")
+
+        if new_job and new_job.pk != invoice.job_id:
+            raise ValidationError({
+                "job": "Cannot change the invoice's job."
+            })
+
+        new_status = serializer.validated_data.get(
+            "status",
+            invoice.status,
+        )
+
+        if (
+            new_status == Invoice.Status.PAID
+            and not invoice.items.exists()
+        ):
+            raise ValidationError({
+                "status": "Add at least one item before marking an invoice paid."
+            })
+
+        serializer.instance = invoice
+        serializer.save()
+
+
+class InvoiceLineItemListCreateView(generics.ListCreateAPIView):
+    serializer_class = InvoiceLineItemSerializer
+
+    def get_queryset(self):
+        invoice = get_object_or_404(
+            Invoice,
+            pk=self.kwargs["invoice_id"],
+        )
+
+        return InvoiceLineItem.objects.filter(
+            invoice=invoice
+        ).order_by("id")
+
+    @transaction.atomic
+    def perform_create(self, serializer):
+        invoice = get_object_or_404(
+            Invoice.objects.select_for_update(),
+            pk=self.kwargs["invoice_id"],
+        )
+
+        if invoice.status == Invoice.Status.PAID:
+            raise ValidationError({
+                "invoice": "Cannot add items to a paid invoice."
+            })
+
+        price_item = get_object_or_404(
+            PriceListItem,
+            pk=serializer.validated_data["price_list_item"].pk,
+        )
+
+        if not price_item.active:
+            raise ValidationError({
+                "price_list_item": "This price-list item is inactive."
+            })
+
+        # Copy the current price into the invoice line.
+        serializer.save(
+            invoice=invoice,
+            description=price_item.name,
+            unit_price=price_item.unit_price,
+        )
