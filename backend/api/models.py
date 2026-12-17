@@ -184,6 +184,12 @@ class Invoice(models.Model):
         choices=Status.choices,
         default=Status.UNPAID,
     )
+    
+    # Date and time when payment was recorded
+    paid_at = models.DateTimeField(
+        null=True,
+        blank=True,
+    )
 
     # Configurable tax rate, e.g. 0.0925 = 9.25%
     tax_rate = models.DecimalField(

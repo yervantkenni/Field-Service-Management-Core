@@ -1,6 +1,11 @@
 from django.db import DatabaseError, connection, transaction
 from django.db.models.deletion import ProtectedError
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
+from django.conf import settings
+from datetime import datetime, time, timedelta
+from decimal import Decimal
+from zoneinfo import ZoneInfo
 
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
@@ -348,8 +353,12 @@ class InvoiceDetailView(generics.RetrieveUpdateAPIView):
             })
 
         serializer.instance = invoice
-        serializer.save()
-
+        
+        if new_status == Invoice.Status.PAID:
+            serializer.save(paid_at=timezone.now())
+        else:
+            serializer.save()
+            
 
 class InvoiceLineItemListCreateView(generics.ListCreateAPIView):
     serializer_class = InvoiceLineItemSerializer
@@ -392,3 +401,70 @@ class InvoiceLineItemListCreateView(generics.ListCreateAPIView):
             description=price_item.name,
             unit_price=price_item.unit_price,
         )
+        
+
+# Milestone 6 - Dashboard & Reporting
+
+@api_view(["GET"])
+def dashboard(request):
+    # Use the business's configured time zone
+    business_tz = ZoneInfo(
+        getattr(settings, "BUSINESS_TIME_ZONE", settings.TIME_ZONE)
+    )
+
+    today = timezone.localdate(timezone.now(), business_tz)
+
+    # Today's appointment boundaries
+    today_start = datetime.combine(
+        today, time.min, tzinfo=business_tz
+    )
+    tomorrow_start = datetime.combine(
+        today + timedelta(days=1),
+        time.min,
+        tzinfo=business_tz
+    )
+
+    # Current week: Monday through Sunday
+    monday = today - timedelta(days=today.weekday())
+
+    week_start = datetime.combine(
+        monday, time.min, tzinfo=business_tz
+    )
+    next_week_start = datetime.combine(
+        monday + timedelta(days=7),
+        time.min,
+        tzinfo=business_tz
+    )
+
+    jobs_today = JobSchedule.objects.filter(
+        start_at__gte=today_start,
+        start_at__lt=tomorrow_start,
+    ).count()
+
+    open_jobs = Job.objects.exclude(
+        status=Job.Status.COMPLETED
+    ).count()
+
+    completed_jobs = Job.objects.filter(
+        status=Job.Status.COMPLETED
+    ).count()
+
+    # Only count payments recorded during this week
+    paid_invoices = Invoice.objects.filter(
+        status=Invoice.Status.PAID,
+        paid_at__gte=week_start,
+        paid_at__lt=next_week_start,
+    ).prefetch_related("items")
+
+    weekly_revenue = sum(
+        (invoice.total_amount for invoice in paid_invoices),
+        Decimal("0.00"),
+    )
+
+    return Response({
+        "date": today.isoformat(),
+        "jobs_today": jobs_today,
+        "open_jobs": open_jobs,
+        "completed_jobs": completed_jobs,
+        "weekly_revenue": f"{weekly_revenue:.2f}",
+    })

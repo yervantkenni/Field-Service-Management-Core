@@ -265,11 +265,13 @@ class InvoiceSerializer(serializers.ModelSerializer):
             "subtotal",
             "tax_amount",
             "total_amount",
+            "paid_at",
             "created_at",
             "updated_at",
         ]
         read_only_fields = [
             "id",
+            "paid_at",
             "created_at",
             "updated_at",
         ]

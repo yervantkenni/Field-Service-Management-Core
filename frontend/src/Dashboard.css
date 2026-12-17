@@ -1,0 +1,113 @@
+.fsm-dashboard {
+  width: 100%;
+  margin: 28px 0 32px;
+  color: inherit;
+}
+
+.fsm-dashboard-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 22px;
+}
+
+.fsm-dashboard-header h2 {
+  margin: 4px 0 6px;
+  font-size: clamp(1.6rem, 2.5vw, 2.1rem);
+}
+
+.fsm-dashboard-eyebrow {
+  margin: 0;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: #93a5be;
+}
+
+.fsm-dashboard-subtitle,
+.fsm-dashboard-note,
+.fsm-dashboard-footnote {
+  color: #9ca3af;
+}
+
+.fsm-dashboard-subtitle { margin: 0; }
+
+.fsm-dashboard-refresh {
+  flex-shrink: 0;
+  padding: 10px 16px;
+  color: #fff;
+  background: #2563eb;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.fsm-dashboard-refresh:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.fsm-dashboard-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.fsm-dashboard-card {
+  min-width: 0;
+  padding: 22px;
+  text-align: left;
+  border: 1px solid #ffffff20;
+  border-top: 3px solid var(--metric-accent, #64748b);
+  border-radius: 12px;
+  background: #ffffff08;
+}
+
+.fsm-dashboard-card--blue { --metric-accent: #60a5fa; }
+.fsm-dashboard-card--amber { --metric-accent: #fbbf24; }
+.fsm-dashboard-card--green { --metric-accent: #4ade80; }
+.fsm-dashboard-card--violet { --metric-accent: #c4b5fd; }
+
+.fsm-dashboard-card h3 {
+  margin: 0 0 18px;
+  color: #cbd5e1;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.fsm-dashboard-value {
+  margin: 0 0 9px;
+  font-size: clamp(1.8rem, 3vw, 2.3rem);
+  line-height: 1.1;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.fsm-dashboard-note {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.fsm-dashboard-footnote {
+  margin-top: 16px;
+  font-size: 0.82rem;
+}
+
+.fsm-dashboard-error {
+  color: #f87171;
+  margin-bottom: 16px;
+}
+
+.fsm-dashboard-loading { margin: 30px 0; }
+
+@media (max-width: 1000px) {
+  .fsm-dashboard-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 600px) {
+  .fsm-dashboard-header { align-items: flex-start; flex-direction: column; }
+  .fsm-dashboard-grid { grid-template-columns: 1fr; }
+  .fsm-dashboard-card { padding: 18px; }
+}

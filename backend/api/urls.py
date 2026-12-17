@@ -94,5 +94,11 @@ urlpatterns = [
         views.InvoiceLineItemListCreateView.as_view(),
         name="invoice-items",
     ),
-
+    
+    # Dashboard
+    path(
+        "dashboard/",
+        views.dashboard,
+        name="dashboard",
+    ),
 ]
